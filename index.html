@@ -28,7 +28,7 @@ const cv=document.querySelector('canvas'),c=cv.getContext('2d'),$=id=>document.g
 const WORLD=2600,ground=()=>H*.76,grav=.62;
 function size(){D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;c.setTransform(D,0,0,D,0,0)}addEventListener('resize',size);size();
 const platforms=[{x:270,y:ground()-105,w:190,h:14},{x:590,y:ground()-175,w:210,h:14},{x:950,y:ground()-115,w:190,h:14},{x:1320,y:ground()-205,w:230,h:14},{x:1740,y:ground()-130,w:220,h:14},{x:2150,y:ground()-185,w:210,h:14}];
-function fighter(x,emoji,face){return{x,y:ground()-48,vx:0,vy:0,hp:100,emoji,face,cd:0,skillCD:{s1:0,s2:0,s3:0},stun:0,inv:0,air:false,roll:0}}
+function fighter(x,emoji,face){return{x,y:ground()-48,vx:0,vy:0,hp:100,emoji,face,cd:0,skillCD:{s1:0,s2:0,s3:0},stun:0,inv:0,air:false,grounded:true,onPlatform:false,roll:0}}
 let p1,p2;
 function start(m){mode=m;reset();$('overlay').style.display='none';$('n2').textContent=m==='ai'?(aiLabel==='城市入'?'😎 城市入':' '+aiCharacter+' '+aiLabel):'😈 玩家2'}
 window.start=start;
@@ -48,16 +48,26 @@ const cooldowns={s1:180,s2:360,s3:480};if(cooldowns[k]){if(p.skillCD[k]>0)return
 if(k==='s1'){fx.push({x:p.x+p.face*38,y:p.y-28,life:65,kind:'bullet',owner:p,damage:18,gun:true});sound('shot')}
 if(k==='s2'){let t=p===p1?p2:p1;['🏢','🏙️','🗼'].forEach((v,i)=>fx.push({x:t.x+(i-1)*68,y:-80-i*25,life:100,kind:'tower',owner:p,text:v}));sound('building')}
 if(k==='s3'){for(let i=0;i<3;i++)soldiers.push({x:p.x+(i-1)*82,y:ground()-30,vx:0,owner:p,hp:30,cd:0,life:600,face:p.face,slot:i-1,roll:0});sound('summon');fx.push({x:p.x,y:p.y-75,life:40,text:'三名士兵出击！'})}}
-function floorFor(x,y,vy){let f=ground();for(const q of platforms){if(x>q.x&&x<q.x+q.w&&y<=q.y+10&&y+vy>=q.y)f=Math.min(f,q.y)}return f}
-function move(p,other,second=false){let L=second?'arrowleft':'left',R=second?'arrowright':'right',J=second?'arrowup':'jump',A=second?'enter':'attack';p.vx=0;if(keys[L])p.vx=-4.3;if(keys[R])p.vx=4.3;if(p.vx){p.face=Math.sign(p.vx);p.roll+=Math.abs(p.vx)*.12}if(keys[J]&&Math.abs(p.y-ground())<2||keys[J]&&p.onPlatform){p.vy=-12.5;p.onPlatform=false;sound('jump');keys[J]=false}
-if(keys[A]&&!p.attackHeld){act(p,'attack');p.attackHeld=true}if(!keys[A])p.attackHeld=false;p.x=Math.max(25,Math.min(WORLD-25,p.x+p.vx));p.vy+=grav;p.y+=p.vy;let f=floorFor(p.x,p.y,p.vy);if(p.y>=f-48){p.y=f-48;p.vy=0;p.onPlatform=f<ground()}p.cd=Math.max(0,p.cd-1);Object.keys(p.skillCD).forEach(k=>p.skillCD[k]=Math.max(0,p.skillCD[k]-1));p.stun=Math.max(0,p.stun-1);p.inv=Math.max(0,p.inv-1)}
-function ai(){let dx=p1.x-p2.x,dist=Math.abs(dx),dir=Math.sign(dx)||-1;p2.face=dir;let jumpChance=difficulty==='hard'?.055:difficulty==='normal'?.035:.02;if(p2.stun===0){p2.vx=dist>145?dir*(difficulty==='hard'?4.5:difficulty==='normal'?3.5:2.8):dist<75?-dir*1.2:0;p2.x=Math.max(25,Math.min(WORLD-25,p2.x+p2.vx));p2.roll+=Math.abs(p2.vx)*.12;if(p2.y>ground()-65&&Math.random()<jumpChance){p2.vy=-11.5;sound('jump')}
+function land(p,previousY){
+const previousFeet=previousY+48,currentFeet=p.y+48;
+let floor=ground();
+if(p.vy>=0){
+for(const q of platforms){
+if(p.x>q.x-18&&p.x<q.x+q.w+18&&previousFeet<=q.y+8&&currentFeet>=q.y&&q.y<floor)floor=q.y;
+}
+if(currentFeet>=floor){p.y=floor-48;p.vy=0;p.grounded=true;p.onPlatform=floor<ground();return}
+}
+p.grounded=false;p.onPlatform=false;
+}
+function move(p,other,second=false){let L=second?'arrowleft':'left',R=second?'arrowright':'right',J=second?'arrowup':'jump',A=second?'enter':'attack';p.vx=0;if(keys[L])p.vx=-4.3;if(keys[R])p.vx=4.3;if(p.vx){p.face=Math.sign(p.vx);p.roll+=Math.abs(p.vx)*.12}if(keys[J]&&p.grounded){p.vy=-12.5;p.grounded=false;p.onPlatform=false;sound('jump');keys[J]=false}
+if(keys[A]&&!p.attackHeld){act(p,'attack');p.attackHeld=true}if(!keys[A])p.attackHeld=false;p.x=Math.max(25,Math.min(WORLD-25,p.x+p.vx));let previousY=p.y;p.vy+=grav;p.y+=p.vy;land(p,previousY);p.cd=Math.max(0,p.cd-1);Object.keys(p.skillCD).forEach(k=>p.skillCD[k]=Math.max(0,p.skillCD[k]-1));p.stun=Math.max(0,p.stun-1);p.inv=Math.max(0,p.inv-1)}
+function ai(){let dx=p1.x-p2.x,dist=Math.abs(dx),dir=Math.sign(dx)||-1;p2.face=dir;let jumpChance=difficulty==='hard'?.055:difficulty==='normal'?.035:.02;if(p2.stun===0){p2.vx=dist>145?dir*(difficulty==='hard'?4.5:difficulty==='normal'?3.5:2.8):dist<75?-dir*1.2:0;p2.x=Math.max(25,Math.min(WORLD-25,p2.x+p2.vx));p2.roll+=Math.abs(p2.vx)*.12;if(p2.grounded&&Math.random()<jumpChance){p2.vy=-11.5;p2.grounded=false;p2.onPlatform=false;sound('jump')}
 // AI actively rotates through ranged attacks and special abilities, respecting each skill cooldown.
-if(dist<520&&dist>95&&p2.skillCD.s1<=0&&Math.random()<(difficulty==='hard'?.045:.025))act(p2,'s1');
-if(dist<430&&p2.skillCD.s2<=0&&Math.random()<(difficulty==='hard'?.018:difficulty==='normal'?.012:.006))act(p2,'s2');
-if(dist<360&&p2.skillCD.s3<=0&&Math.random()<(difficulty==='hard'?.022:difficulty==='normal'?.014:.008))act(p2,'s3');
-if(dist<360&&Math.random()<(difficulty==='hard'?.035:.018))act(p2,'attack');
-p2.vy+=grav;p2.y+=p2.vy;let f=floorFor(p2.x,p2.y,p2.vy);if(p2.y>=f-48){p2.y=f-48;p2.vy=0;p2.onPlatform=f<ground()}p2.cd=Math.max(0,p2.cd-1);Object.keys(p2.skillCD).forEach(k=>p2.skillCD[k]=Math.max(0,p2.skillCD[k]-1));p2.stun=Math.max(0,p2.stun-1);p2.inv=Math.max(0,p2.inv-1)}
+if(dist<520&&dist>95&&p2.skillCD.s1<=0&&frame%45===0)act(p2,'s1');
+if(dist<430&&p2.skillCD.s2<=0&&frame%90===0)act(p2,'s2');
+if(dist<360&&p2.skillCD.s3<=0&&frame%120===0)act(p2,'s3');
+if(dist<380&&frame%18===0)act(p2,'attack');
+let previousY=p2.y;p2.vy+=grav;p2.y+=p2.vy;land(p2,previousY);p2.cd=Math.max(0,p2.cd-1);Object.keys(p2.skillCD).forEach(k=>p2.skillCD[k]=Math.max(0,p2.skillCD[k]-1));p2.stun=Math.max(0,p2.stun-1);p2.inv=Math.max(0,p2.inv-1)}
 function updateFX(){fx.forEach(e=>{e.life--;if(e.kind==='bullet'){e.x+=e.owner.face*(e.gun?16:11);let t=e.owner===p1?p2:p1;if(Math.abs(e.x-t.x)<32&&Math.abs(e.y-(t.y-25))<55){hurt(t,e.gun?18:7,e.owner.face);e.life=0}}if(e.kind==='tower'){e.y+=8;let t=e.owner===p1?p2:p1;if(e.y>ground()-50&&Math.abs(e.x-t.x)<55){hurt(t,22,e.owner.face);e.life=0}}});fx=fx.filter(e=>e.life>0)}
 function updateSoldiers(){soldiers.forEach(s=>{let t=s.owner===p1?p2:p1,dir=Math.sign(t.x-s.x)||1;s.face=dir;let formation=s.owner.x+s.slot*72;s.x+=Math.abs(t.x-s.x)>58?dir*1.9:Math.sign(formation-s.x)*.7;s.x=Math.max(22,Math.min(WORLD-22,s.x));s.roll=(s.roll||0)+.08;s.cd--;s.life--;if(Math.abs(t.x-s.x)<52&&s.cd<=0){hurt(t,5,dir);s.cd=34;fx.push({x:s.x,y:s.y-30,life:10,text:'👊'})}});soldiers=soldiers.filter(s=>s.life>0)}
 function sx(x){return x-cam}
