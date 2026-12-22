@@ -67,7 +67,7 @@ if(dist<520&&dist>95&&p2.skillCD.s1<=0&&frame%45===0)act(p2,'s1');
 if(dist<430&&p2.skillCD.s2<=0&&frame%90===0)act(p2,'s2');
 if(dist<360&&p2.skillCD.s3<=0&&frame%120===0)act(p2,'s3');
 if(dist<380&&frame%18===0)act(p2,'attack');
-let previousY=p2.y;p2.vy+=grav;p2.y+=p2.vy;land(p2,previousY);p2.cd=Math.max(0,p2.cd-1);Object.keys(p2.skillCD).forEach(k=>p2.skillCD[k]=Math.max(0,p2.skillCD[k]-1));p2.stun=Math.max(0,p2.stun-1);p2.inv=Math.max(0,p2.inv-1)}
+let previousY=p2.y;p2.vy+=grav;p2.y+=p2.vy;land(p2,previousY);p2.cd=Math.max(0,p2.cd-1);Object.keys(p2.skillCD).forEach(k=>p2.skillCD[k]=Math.max(0,p2.skillCD[k]-1));p2.stun=Math.max(0,p2.stun-1);p2.inv=Math.max(0,p2.inv-1)}}
 function updateFX(){fx.forEach(e=>{e.life--;if(e.kind==='bullet'){e.x+=e.owner.face*(e.gun?16:11);let t=e.owner===p1?p2:p1;if(Math.abs(e.x-t.x)<32&&Math.abs(e.y-(t.y-25))<55){hurt(t,e.gun?18:7,e.owner.face);e.life=0}}if(e.kind==='tower'){e.y+=8;let t=e.owner===p1?p2:p1;if(e.y>ground()-50&&Math.abs(e.x-t.x)<55){hurt(t,22,e.owner.face);e.life=0}}});fx=fx.filter(e=>e.life>0)}
 function updateSoldiers(){soldiers.forEach(s=>{let t=s.owner===p1?p2:p1,dir=Math.sign(t.x-s.x)||1;s.face=dir;let formation=s.owner.x+s.slot*72;s.x+=Math.abs(t.x-s.x)>58?dir*1.9:Math.sign(formation-s.x)*.7;s.x=Math.max(22,Math.min(WORLD-22,s.x));s.roll=(s.roll||0)+.08;s.cd--;s.life--;if(Math.abs(t.x-s.x)<52&&s.cd<=0){hurt(t,5,dir);s.cd=34;fx.push({x:s.x,y:s.y-30,life:10,text:'👊'})}});soldiers=soldiers.filter(s=>s.life>0)}
 function sx(x){return x-cam}
